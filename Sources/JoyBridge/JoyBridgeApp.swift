@@ -18,7 +18,7 @@ struct JoyBridgeApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
-        .defaultLaunchBehavior(.suppressed)
+        .defaultLaunchBehavior(.presented)
         .restorationBehavior(.disabled)
     }
 }

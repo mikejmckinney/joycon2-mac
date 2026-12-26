@@ -40,6 +40,7 @@ struct ControlsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { if let e = demoEnv["JB_EDIT"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { editing = e == "leftStickMove" ? .stick(.left) : .button(e) } } }
         .onChange(of: bridge.outputKind) { editing = nil }
         // An open editor belongs to the profile it was opened for.
         .onChange(of: bridge.profiles.active.name) { editing = nil }

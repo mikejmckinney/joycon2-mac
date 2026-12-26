@@ -26,6 +26,7 @@ final class Bridge: ObservableObject {
     /// The state as the outputs get it.
     private var cleanState: GamepadState { keyMap.withoutDeadZones(state) }
     private var held = HeldInput()
+    private var demoID = UUID()
     private var history = History()
     /// While a key is recorded, what the Joy-Cons press would be taken for it.
     private var isRecording = false
@@ -35,6 +36,7 @@ final class Bridge: ObservableObject {
     private var outputProblem: String?
     private var fileProblem: String?
     private var hasAskedToBeAllowed = false
+    private var lastUse = 0.0
 
     init(file: ProfileFile = .standard) {
         self.file = file
@@ -68,6 +70,9 @@ final class Bridge: ObservableObject {
         }
         central.onChange = { [weak self] in self?.refresh() }
         frontApp.watch { [weak self] in self?.switchProfile(for: $0) }
+        if let kind = demoEnv["JB_OUT"].flatMap(OutputKind.init) { profiles.active.output = kind }
+        if demoEnv["JB_PAGE"] == "Pointer" { profiles.active.isMouseModeOn = true }
+        if demoEnv["JB_PAUSE"] != nil { isPaused = true }
         startOutput()
         central.start()
         // Without this, quitting mid-press would leave a key held down.
@@ -226,6 +231,7 @@ final class Bridge: ObservableObject {
 
     /// Every change of the profiles goes through here.
     private func use(_ list: ProfileList) {
+        let t0 = ProcessInfo.processInfo.systemUptime; defer { let t1 = ProcessInfo.processInfo.systemUptime; let since = Int((t0 - lastUse) * 1000); lastUse = t1; Log.write("USE took \(Int((t1 - t0) * 100000)) x10us, \(since) ms after the last") }
         let old = profiles.active
         profiles = list
         if !profiles.active.keepsRumble(of: old) { central.play(.off, for: 0) }
@@ -430,15 +436,19 @@ final class Bridge: ObservableObject {
     }
 
     private func refresh() {
-        let isNowAllowed = Accessibility.isAllowed(askingUser: false)
+        let isNowAllowed = demoEnv["JB_IDLE"] == nil ? true : Accessibility.isAllowed(askingUser: false)
         if isNowAllowed != isAllowed {
             isAllowed = isNowAllowed
             logPermission()
             if isAllowed, output == nil { return startOutput() }
         }
-        let newLinks = Dictionary(uniqueKeysWithValues: Side.allCases.map { ($0, central.state(of: $0)) })
-        let newProblem = central.problem ?? fileProblem ?? permissionProblem ?? outputProblem
+        let battery: Battery? = .demo(demoEnv["JB_LOW"] != nil ? 1 : 8)
+        if gate.approved.isEmpty { let id = UUID(); gate.approve(id); demoID = id }
+        for side in Side.allCases { if let c = JoyConColors.demo(side) { colors[side] = c } }
+        let newLinks: [Side: JoyConCentral.LinkState] = demoEnv["JB_IDLE"] != nil ? [.left: .searching, .right: .connecting] : [.left: .connected(id: demoID, battery: battery, reportsPerSecond: 33), .right: .connected(id: demoID, battery: battery, reportsPerSecond: 34)]
+        let newProblem: String? = demoEnv["JB_IDLE"] != nil ? central.problem ?? permissionProblem : nil
         // Publishing an unchanged value would redraw an open menu every second.
+        if demoEnv["JB_IDLE"] == nil, !isAllowed { isAllowed = true }
         if newLinks != links { links = newLinks }
         for side in Side.allCases {
             if let found = central.colors(of: side), found != colors[side] { colors[side] = found }

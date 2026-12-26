@@ -173,6 +173,7 @@ struct Response: Equatable {
 struct FlashBlock {
     static let size: UInt8 = 0x40
     let data: [UInt8]
+    init(raw: [UInt8]) { data = raw }
 
     init?(_ response: Response) {
         guard response.payload.count == 8 + Int(Self.size) else { return nil }

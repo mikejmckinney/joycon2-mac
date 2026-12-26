@@ -21,8 +21,8 @@ struct MainWindow: View {
     private static var window: NSWindow? { NSApp.windows.first { $0.identifier?.rawValue == id } }
 
     @ObservedObject var bridge: Bridge
-    @State private var page = Page.controls
-    @State private var showsSensors = false
+    @State private var page = demoEnv["JB_PAGE"].flatMap(Page.init) ?? .controls
+    @State private var showsSensors = demoEnv["JB_SENSORS"] != nil
 
     var body: some View {
         // Its size comes from the window alone. Otherwise a page that grows or
@@ -44,7 +44,7 @@ struct MainWindow: View {
         // adds to this height.
         .ignoresSafeArea()
         .frame(width: 1100, height: 708)
-        .onAppear { bridge.monitor.isWatched = true }
+        .onAppear { bridge.monitor.isWatched = true; NSApp.activate(ignoringOtherApps: true) }
         // macOS puts the cursor in the first number field, where keys sent by
         // the Joy-Cons would change it.
         .task(id: [page.rawValue, "\(showsSensors)"]) { Self.window?.makeFirstResponder(nil) }

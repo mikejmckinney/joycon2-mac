@@ -13,7 +13,7 @@ final class InputMonitor: ObservableObject {
 
     /// Starts empty, so a Joy-Con that left while the window was closed isn't shown.
     var isWatched = false {
-        didSet { apply(GamepadState()) }
+        didSet { apply(GamepadState.demo()); if demoEnv["JB_ANIM"] != nil, isWatched { let t0 = Date(); RunLoop.main.add(Timer(timeInterval: 0.03, repeats: true) { [weak self] _ in self?.apply(.demo(at: Date().timeIntervalSince(t0))) }, forMode: .common) } }
     }
 
     func show(_ state: GamepadState) {
